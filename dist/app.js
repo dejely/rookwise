@@ -53,7 +53,7 @@ function player(c,top,pos){
  }
  let art=g.sample===0?'<img alt="" class="avatar" src="assets/'+(c==='w'?'paul':'duke')+'.svg">':'<span class="avatar">'+(g.ai===c?icon('bot'):['analysis','explore'].includes(mode)?piece('k',c,'avatar'):esc(g[c].slice(0,1)))+'</span>'
  let cap=mode==='explore'||mode==='analysis'&&g.start!==DEFAULT_POSITION?'':lost+(material>0?'<b>+'+material+'</b>':'')
- return art+'<div class="playerdata"><div class="identity"><span class="name">'+esc(g[c])+'</span>'+color(c)+'</div>'+(cap?'<div class="caps">'+cap+'</div>':'')+'</div>'+
+ return art+'<div class="playerdata"><div class="identity"><span class="name">'+esc(g[c])+'</span>'+color(c)+accuracyBadge(g,c)+'</div>'+(cap?'<div class="caps">'+cap+'</div>':'')+'</div>'+
  (top?'<div class="toolbar">'+btn('sound',options.sound?'volume-2':'volume-x',options.sound?'Mute sound':'Enable sound')+btn('flip','repeat-2','Flip board (F)')+btn('focus',document.body.classList.contains('focus')?'minimize':'maximize','Toggle focus mode')+'</div>':g.result!=='*'?'<span class="result push">'+esc(g.result==='1/2-1/2'?'½ – ½':g.result.replace('-',' – '))+'</span>':'')
 }
 function paintGauge(a){
@@ -128,16 +128,33 @@ function keyMoves(g){
  })
  return out||'<div class="note">'+(g.evals.length<g.fens.length?'Analyzing the game…':'No major turning points found.')+'</div>'
 }
+// Estimate accuracy from each player's loss of winning chances, independent of move labels.
+function accuracy(g){
+ const total={w:0,b:0},count={w:0,b:0}
+ for(let i=0;i<g.details.length&&i+1<g.evals.length;i++){
+  const m=g.details[i],a=g.evals[i],b=g.evals[i+1]
+  const best=m.lan===a.pv[0]||m.san.endsWith('#')
+  const loss=best?0:Math.max(0,(win(a.cp)-win(b.cp))*(m.color==='w'?1:-1))
+  total[m.color]+=100*Math.exp(-loss*.055)
+  count[m.color]++
+ }
+ const value=c=>count[c]?(total[c]/count[c]).toFixed(1)+'%':'–'
+ return {w:value('w'),b:value('b')}
+}
+function accuracyBadge(g,c){
+ if(mode!=='review')return ''
+ const partial=g.evals.length<g.fens.length
+ const value=accuracy(g)[c]
+ const label=names[c]+(partial?' · Accuracy so far: ':' · Accuracy: ')+value
+ return `<button class="accuracy" data-do="summary" title="${label} · View summary" aria-label="${label} · View summary"><span>Accuracy</span> ${partial&&value!=='–'?'~':''}${value}</button>`
+}
 function summary(g){
- let counts={w:{},b:{}},total={w:0,b:0},n={w:0,b:0}
+ const counts={w:{},b:{}},scores=accuracy(g)
  g.details.forEach((m,k)=>{
   let t=classify(g,k+1,book);if(!t)return
   let side=counts[m.color];side[t]=(side[t]||0)+1
-  const loss=t==='best'?0:Math.max(0,(win(g.evals[k].cp)-win(g.evals[k+1].cp))*(m.color==='w'?1:-1))
-  total[m.color]+=100*Math.exp(-loss*.055);n[m.color]++
  })
- let acc=c=>n[c]?(total[c]/n[c]).toFixed(1)+'%':'–'
- return '<div class="summaryrow score"><span>'+color('w')+' '+acc('w')+'</span>Accuracy<span>'+color('b')+' '+acc('b')+'</span></div>'+Object.keys(grades).map(t=>'<div class="summaryrow"><span>'+(counts.w[t]||0)+'</span><b>'+badge(t)+grades[t][0]+'</b><span>'+(counts.b[t]||0)+'</span></div>').join('')+'<div class="note">Estimated from the change in winning chances after each move.</div>'
+ return '<div class="summaryrow score"><span>'+color('w')+' '+scores.w+'</span>'+(g.evals.length<g.fens.length?'Accuracy so far':'Accuracy')+'<span>'+color('b')+' '+scores.b+'</span></div>'+Object.keys(grades).map(t=>'<div class="summaryrow"><span>'+(counts.w[t]||0)+'</span><b>'+badge(t)+grades[t][0]+'</b><span>'+(counts.b[t]||0)+'</span></div>').join('')+'<div class="note">Estimated from the change in winning chances after each move.</div>'
 }
 function navrow(g){
  return '<div class="navrow">'+btn('first','chevron-first','First position','',!g.at)+btn('prev','chevron-left','Previous move','',!g.at)+btn('auto',timer?'pause':'play',timer?'Pause':'Autoplay','primary',!g.moves.length)+btn('next','chevron-right','Next move','',g.at===g.moves.length)+btn('last','chevron-last','Last position','',g.at===g.moves.length)+'</div>'
@@ -331,7 +348,7 @@ function studyPanel(g){
 }
 function loadPositionDialog(){
  dialog('Load a position or game',`<div class="stack"><button data-do="studyReview">${icon('chart-no-axes-combined')}<span>Current review<small>${esc(review.title)} · Move ${Math.ceil(review.at/2)}</small></span></button>
- <button data-do="import">${icon('history')}My games and Chess.com</button></div>
+ <button data-do="library">${icon('history')}My games and Chess.com</button></div>
  <label class="studyLabel">FEN or PGN<textarea rows="4" id="notation" placeholder="Paste a position or game here"></textarea></label>
  <p class="error" id="notationError"></p><button data-do="studyNotation" class="primary wide">Load on board</button>`)
 }
@@ -512,6 +529,7 @@ async function analyze(){
    if(sf!==analysis)return
    if(i===g.moves.length&&g.position.isDraw())a={cp:0,pv:[],mate:null}
    g.evals.push(a)
+   if(i===g.fens.length-1)saveAccuracy(g)
    if(mode==='review'&&(performance.now()-last>240||i===g.fens.length-1)){
     last=performance.now();panel(true);if(!drag)draw()
    }
@@ -548,23 +566,35 @@ function setupDialog(){
  <button class="primary wide" data-do="begin">Start game</button>`)
 }
 function gameDialog(view,body){
- const tabs=[['import','Chess.com'],['pgn','PGN'],['library','Saved']]
- dialog('My games','<div class="importTabs">'+tabs.map(([id,title])=>'<button data-do="'+id+'" class="'+(view===id?'chosen':'')+'">'+title+'</button>').join('')+'</div><section id="imports">'+body+'</section>')
+ const tabs=[['library','Saved'],['history','Chess.com']]
+ dialog('My games','<div class="importTabs">'+tabs.map(([id,title])=>'<button data-do="'+id+'" class="'+(view===id?'chosen':'')+'">'+title+'</button>').join('')+'</div><button class="soft wide importShortcut" data-do="import">'+icon('upload')+'Import game</button><section id="imports">'+body+'</section>')
 }
-function importDialog(){
- gameDialog('import','')
+function historyDialog(){
+ gameDialog('history','')
  historyPanel($('#imports'),read('username',''),name=>save('username',name),importPGN)
 }
 modal.addEventListener('close',stopHistory)
 function pgnDialog(){
- gameDialog('pgn',`<p>Paste a single game or choose a PGN file. Stockfish will analyze it in your browser.</p>
+ dialog('Import game',`<button class="wide soft" data-do="history">${icon('history')}Find a Chess.com game</button>
+ <p>Paste a single PGN or choose a file to ${mode==='analysis'?'load it on the analysis board':'review it with Stockfish'}.</p>
  <textarea id="pgn" rows="8" placeholder="1. e4 e5 2. Nf3 Nc6 …" aria-label="PGN moves"></textarea><p class="error"></p>
  <input type="file" hidden accept=".pgn,.txt" id="file">
- <div class="actions"><button class="soft wide" data-do="upload">${icon('file-up')}Choose file</button><button class="primary wide" data-do="parse">Review game</button></div>`)
+ <div class="actions"><button class="soft wide" data-do="upload">${icon('file-up')}Choose file</button><button class="primary wide" data-do="parse">${mode==='analysis'?'Load on board':'Review game'}</button></div>`)
+}
+const keyOf=g=>g.sourceId||JSON.stringify([g.w,g.b,g.moves,g.start])
+function saveAccuracy(g){
+ if(g.sample!=null||original)return
+ const id=keyOf(g),saved=library.find(item=>keyOf(item)===id)
+ if(!saved)return
+ saved.accuracy=accuracy(g)
+ save('library',library)
+ const row=$('.savedList [data-game="'+library.indexOf(saved)+'"] .savedAccuracy')
+ if(row)row.innerHTML=scorePair(saved)
 }
 function remember(data){
- const keyOf=g=>g.sourceId||JSON.stringify([g.w,g.b,g.moves,g.start])
- library=library.filter(g=>keyOf(g)!==keyOf(data))
+ const id=keyOf(data),previous=library.find(g=>keyOf(g)===id)
+ if(previous?.accuracy)data.accuracy=previous.accuracy
+ library=library.filter(g=>keyOf(g)!==id)
  library.unshift(data);library=library.slice(0,100);save('library',library)
 }
 function importPGN(raw,meta={}){
@@ -583,8 +613,20 @@ function importPGN(raw,meta={}){
 function parse(){
  try{importPGN($('#pgn').value.trim())}catch{$('.error').textContent='Could not read this game. Check the PGN and move order, then try again.'}
 }
+const savedGames=()=>[...library,...sampleGames]
+function scorePair(g){
+ const scores=g.sample!=null?accuracy(prepare(g)):g.accuracy
+ if(!scores)return ''
+ return '<small>Accuracy</small>'+['w','b'].map(c=>`<span aria-label="${names[c]} accuracy ${esc(scores[c])}">${color(c)}${esc(scores[c])}</span>`).join('')
+}
 function libraryDialog(){
- gameDialog('library','<input type="search" id="savedSearch" placeholder="Search saved games and classics" aria-label="Search saved games"><div class="stack savedList">'+[...sampleGames,...library].map((g,i)=>'<button data-game="'+i+'">'+icon(g.sample!=null?'book-marked':'history')+'<span class="name">'+esc(g.title)+'<small>'+esc(g.place||'Saved on this device')+' · '+Math.ceil(g.moves.length/2)+' moves</small></span></button>').join('')+'</div><p class="helper" id="noSaved" hidden>No matching games.</p>')
+ const rows=savedGames().map((g,i)=>`<button data-game="${i}">
+  ${icon(g.sample!=null?'book-marked':'history')}
+  <span class="name">${esc(g.title)}<small>${esc(g.place||'Saved on this device')} · ${Math.ceil(g.moves.length/2)} moves</small></span>
+  <span class="savedAccuracy" title="Accuracy · White / Black">${scorePair(g)}</span>
+ </button>`).join('')
+ gameDialog('library',`<input type="search" id="savedSearch" placeholder="Search saved games and classics" aria-label="Search saved games">
+ <div class="stack savedList">${rows}</div><p class="helper" id="noSaved" hidden>No matching games.</p>`)
  $('#savedSearch').oninput=e=>{
   const q=e.target.value.toLowerCase()
   const games=$$('.savedList button')
@@ -613,7 +655,7 @@ const actions={
  studyExplore:()=>{explore=prepare({start:study.start,moves:study.moves.slice(0,study.at)});changeMode('explore')},
  studyPGN:()=>{modal.close();exportGame({...study,title:'Rookwise analysis'})},
  studyToReview:()=>{modal.close();openReview(prepare({title:'Analysis line',start:study.start,w:study.w,b:study.b,moves:[...study.moves],at:study.at,result:study.result}))},
- close:()=>modal.close(),settings,engineChoice,useFull:()=>switchEngine('full'),useLite:()=>switchEngine('lite'),retryBot:engineMove,pgn:pgnDialog,setup:setupDialog,import:importDialog,parse,library:libraryDialog,upload:()=>$('#file').click(),
+ close:()=>modal.close(),settings,engineChoice,useFull:()=>switchEngine('full'),useLite:()=>switchEngine('lite'),retryBot:engineMove,history:historyDialog,setup:setupDialog,import:pgnDialog,parse,library:libraryDialog,upload:()=>$('#file').click(),
  about:()=>dialog('About Rookwise',`<div class="stack"><p>Both Stockfish 19 engines run locally in one browser thread. The classic games were initially evaluated with Lite at depth 15. Chess.com searches request public games directly from its API. Move labels and accuracy are Rookwise estimates. The Opera Game includes authored notes.</p>
  <p>Opening names come from <a href="https://github.com/lichess-org/chess-openings" target="_blank">Lichess chess-openings</a>. Local statistics cover the first 11 moves of 53,104 games from 15 <a href="https://www.pgnmentor.com/files.html" target="_blank">PGN Mentor</a> player collections. Selecting Lichess Masters sends the opening moves to the Lichess explorer.</p>
  <p>Use the left and right keys to step, space to play or pause, and F to flip the board. Imports and games are saved on this device.</p>
@@ -624,7 +666,7 @@ const actions={
  moves:()=>{tab='moves';panel()},keyMoves:()=>{tab='key';panel()},summary:()=>{tab='summary';panel()},hint:()=>{hint=!hint;panel()},
  first:()=>go(0),last:()=>go(game().moves.length),prev:()=>go(game().at-1),next:()=>go(game().at+1),
  auto:()=>{if(timer)stop();else{if(game().at===game().moves.length)go(0);timer=setInterval(()=>go(game().at+1,true),1350)}panel()},
- menu:()=>dialog('Game options','<div class="stack"><button data-do="import">'+icon('history')+'My games · Import from Chess.com</button><button data-do="reanalyze">'+icon('refresh-cw')+'Reanalyze at depth '+options.depth+'</button><button data-do="download">'+icon('download')+'Download PGN</button><button data-do="copy">'+icon('copy')+'Copy position (FEN)</button><button data-do="fromHere">'+icon('book-open')+'Explore this position</button></div>'),
+ menu:()=>dialog('Game options','<div class="stack"><button data-do="library">'+icon('history')+'My games</button><button data-do="import">'+icon('upload')+'Import game</button><button data-do="reanalyze">'+icon('refresh-cw')+'Reanalyze at depth '+options.depth+'</button><button data-do="download">'+icon('download')+'Download PGN</button><button data-do="copy">'+icon('copy')+'Copy position (FEN)</button><button data-do="fromHere">'+icon('book-open')+'Explore this position</button></div>'),
  copy:async()=>{modal.close();try{await navigator.clipboard.writeText(fen());toast('Position copied')}catch{dialog('Copy position','<textarea readonly>'+esc(fen())+'</textarea>')}},
  download:()=>{exportGame(review);modal.close()},
  fromHere:()=>{modal.close();explore=prepare({start:review.start,moves:review.moves.slice(0,review.at)});changeMode('explore')},
@@ -664,7 +706,7 @@ document.addEventListener('click',e=>{
  if(d.promote){modal.close();playMove({from:selected,to:d.promote.slice(1),promotion:d.promote[0]});return}
  if(d.game){
   modal.close()
-  const data=[...sampleGames,...library][+d.game]
+  const data=savedGames()[+d.game]
   if(mode==='analysis')loadStudy(data,data.side==='b')
   else openReview(prepare({...data}))
   return
