@@ -343,3 +343,31 @@ button.switch[aria-checked=true]:hover{background:#c5aaff}
  .studyStatus{flex-wrap:wrap}
  .studyTitle h1{font-size:1.04rem}
 }
+
+/* Game review and saved games */
+.accuracy,.savedAccuracy{font-size:.77rem;font-variant-numeric:tabular-nums;color:var(--purple);font-weight:650}
+.accuracy{flex:none;background:#332b45;padding:4px 7px;gap:5px;border-radius:6px}
+.accuracy span{font-weight:500}
+.savedAccuracy{margin-left:auto;display:grid;gap:4px}
+.savedAccuracy>span{display:flex;align-items:center;gap:6px}
+.savedAccuracy .color{width:10px;height:10px}
+.importShortcut{margin-bottom:16px}
+.tools{gap:7px}
+.tools .outlined{padding:9px 11px;white-space:nowrap}
+@media(min-width:951px){
+ .bar{grid-template-columns:1fr auto minmax(max-content,1fr);column-gap:14px}
+}
+@media(min-width:951px) and (max-width:1260px),(max-width:510px){
+ .tools .importGame span{display:none}
+}
+@media(max-width:510px),(min-width:951px) and (max-width:1120px){
+ .accuracy span{display:none}
+ .tools .outlined{padding:8px}
+}
+@media(max-width:370px){
+ .bar{padding-inline:9px}
+ .tools{gap:3px}
+ .tools .outlined{gap:4px;padding:6px}
+ .identity{gap:4px}
+}
+.savedAccuracy small{margin:0;font-size:.69rem}
