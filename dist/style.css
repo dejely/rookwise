@@ -264,3 +264,82 @@ dialog:has(#imports) .title{margin-bottom:14px}
  .engineChoice{font-size:.79rem;gap:4px}
 }
 @media(max-width:370px){.engineChoice .dot{display:none}.title h1{font-size:1.08rem}.filterRow{flex-wrap:wrap}.filterRow select{min-width:95px}}
+/* Analysis board */
+nav{gap:clamp(14px,2.2vw,32px)}
+.tabs:has(.analyzeHere){gap:clamp(12px,1.35vw,22px)}
+button.analyzeHere{color:var(--purple)}
+.title .analyzeHere{padding:6px 8px;font-size:.89rem}
+.arrowLayer{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;z-index:4;overflow:visible}
+.studyTitle{padding-top:calc(var(--pad) - 5px);padding-right:calc(var(--pad) - 7px)}
+.studyTitle button{padding:8px;color:#c6c4d3;font-size:.9rem}
+.studyTitle .ico{width:17px;height:17px}
+.engineControls{margin:13px var(--pad) 0;padding:14px;border-radius:12px;background:#282632;border:1px solid #40394f}
+.engineRow,.pvControls,.pvControls label,.studyStatus,.studyStatus span,.pvRow,.branch{display:flex;align-items:center}
+.engineRow{color:var(--purple);gap:4px}
+.engineRow select{background-color:transparent;border:none;color:#f5f2fd;font-weight:650;padding-block:3px;padding-left:5px;font-size:1rem}
+.engineRow option{background:var(--panel)}
+button.switch{border-radius:50px;position:relative;margin-left:auto;width:38px;height:22px;background:#555461}
+button.switch:hover:not(:disabled){background:#655e75}
+.switch:before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:white;transition:transform .16s}
+button.switch[aria-checked=true]{background:var(--accent)}
+button.switch[aria-checked=true]:hover{background:#c5aaff}
+.switch[aria-checked=true]:before{transform:translateX(16px);background:#211833}
+.pvControls{margin:14px 0;gap:6px;justify-content:space-between;flex-wrap:wrap}
+.pvControls label{font-size:.83rem;color:#d1ceda;gap:5px}
+.pvControls select{font-size:.85rem;padding:6px 22px 6px 8px;background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;border-color:#433e52;background-color:#1e1c28}
+.pvControls input{width:16px;height:16px;margin:0}
+.studyStatus{color:#b4b0c2;font-size:.8125rem;gap:8px;justify-content:space-between}
+.studyStatus span{gap:6px}
+.studyStatus .color{width:11px;height:11px}
+.studyStatus .b{background:black}
+#pvList{padding:10px var(--pad);flex-shrink:0}
+.pvRow{gap:9px;min-height:42px;border-radius:6px}
+.pvRow:hover{background:#ffffff06}
+.pvRow .pvScore{font-size:.89rem;color:var(--ink);font-weight:720;font-variant-numeric:tabular-nums;flex:none;min-width:65px;border-radius:7px;padding:6px 5px;background:color-mix(in srgb,var(--ink) 12%,#19191e);box-shadow:inset 3px 0 var(--ink)}
+.pvMoves{display:flex;overflow:auto;scrollbar-width:thin;scrollbar-color:#454354 transparent;padding-block:1px}
+.pvMoves button{font-size:.91rem;color:#c2bfce;padding:5px 4px;gap:4px;white-space:nowrap;flex:none;border-radius:5px;font-weight:510}
+.pvMoves button:first-child{font-weight:680;color:#faf9fd}
+.pvMoves button:hover{color:white;background:#514069}
+.pvMoves small{color:#9793a6;font-size:.815rem;font-weight:440}
+.emptyPV,.studyTip{color:var(--muted);padding:10px 0;font-size:.9rem}
+.studyTip{padding:12px}
+.studyOpening{padding-block:8px}
+.studyOpening button{padding:5px}
+.studyOpening .ico{width:18px}
+.branch{padding:10px;width:100%;justify-content:start;margin-bottom:4px;text-align:left;font-size:.9rem}
+.branch b{flex:none;color:#e4dbf9;font-weight:600}
+.branch.current{background:#403650}
+.studyLabel{display:block;margin-top:14px}
+.studyLabel textarea{margin-top:6px}
+@media(min-width:951px) and (max-height:795px){
+ .studyTitle{padding-top:9px}
+ .engineControls{margin-top:5px;padding:9px 12px}
+ .pvControls{margin:9px 0}
+ .pvRow{min-height:34px}
+ #pvList{padding-block:6px}
+ .studyOpening{padding-block:4px}
+}
+@media(max-width:1120px) and (min-width:951px){nav{gap:14px}nav button{font-size:.86rem;gap:5px}.bar{padding-inline:22px}.tools{gap:5px}.brand{font-size:1.36rem}}
+@media(max-width:610px){
+ nav{gap:0;justify-content:space-between;height:53px}
+ nav button{flex-direction:column;gap:3px;font-size:.81rem;min-width:19%}
+ .tabs:has(.analyzeHere){gap:0;justify-content:space-between}
+ .tabs:has(.analyzeHere) .push{margin-left:0}
+ .tabs:has(.analyzeHere) button{font-size:.84rem}
+ .pvRow{min-height:38px}
+ .pvMoves button{font-size:.87rem}
+ .engineControls{padding:11px;margin-top:7px}
+ .pvControls{margin:11px 0}
+ .pvControls label{font-size:.81rem}
+ .engineRow select{font-size:.92rem}
+ .pvControls select{font-size:.81rem;padding-left:6px}
+}
+@media(max-width:375px){
+ .tabs:has(.analyzeHere) button{font-size:.765rem}
+ .tabs:has(.analyzeHere) button:last-child{padding:2px}
+ .title .analyzeHere{font-size:.79rem;padding:5px}
+ .title:has(.analyzeHere){gap:3px}
+ .pvControls{justify-content:start;gap:8px}
+ .studyStatus{flex-wrap:wrap}
+ .studyTitle h1{font-size:1.04rem}
+}
