@@ -1,3 +1,4 @@
+import {historyPanel,stopHistory} from './history.js'
 import {Chess,DEFAULT_POSITION} from './assets/chess.mjs'
 import {Engine,sanLine,classify,grades,opera,win,key} from './engine.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
@@ -9,10 +10,11 @@ const color=c=>'<span class="color '+c+'"></span>'
 const modal=$('#modal'),files='abcdefgh',names={w:'White',b:'Black'},pieces={k:'king',p:'pawn',n:'knight',r:'rook',b:'bishop',q:'queen'}
 const read=(name,d)=>{try{return JSON.parse(localStorage.getItem('rw-'+name))??d}catch{return d}}
 const save=(name,d)=>{try{localStorage.setItem('rw-'+name,JSON.stringify(d))}catch{toast('Local storage is full. Download your PGN to keep a copy.')}}
-let options={coords:true,sound:true,theme:'Lilac',depth:12,...read('settings',{})}
+const engines={lite:'Stockfish 19 Lite',full:'Stockfish 19'}
+let options={engine:'lite',coords:true,sound:true,theme:'Lilac',depth:12,...read('settings',{})}
 let library=read('library',[]),sampleGames,review,play,explore,mode='review',flipped=false,tab='moves',hint=false,selected='',lastBoard='',timer,book,toastTimer,audio,analysis,thinking,liveData,liveKey,liveWaiting=false,database='local',liveController
 let original=null
-let setup={kind:'engine',side:'w',level:6}
+let setup={kind:'bot',side:'w',level:6}
 const themes={Lilac:['#e8e1f4','#9380b8'],Sage:['#e5eedb','#77926f'],Maple:['#f0d9b5','#b58863'],Ocean:['#dbe8f2','#6887a4']}
 function setTheme(){for(let [i,x] of ['--light','--dark'].entries())document.documentElement.style.setProperty(x,themes[options.theme][i])}
 function toast(msg){clearTimeout(toastTimer);$('#toast').textContent=msg;toastTimer=setTimeout(()=>$('#toast').textContent='',3200)}
@@ -21,7 +23,7 @@ function sound(capture){
  try{audio??=new AudioContext();audio.resume();let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='triangle';o.frequency.value=capture?430:290;o.frequency.exponentialRampToValueAtTime(90,t+.07);g.gain.value=.28;g.gain.exponentialRampToValueAtTime(.0001,t+.105);o.connect(g).connect(audio.destination);o.start();o.stop(t+.11)}catch{}
 }
 function prepare(data={}){
- let g={w:'White',b:'Black',moves:[],start:DEFAULT_POSITION,result:'*',evals:[],...data}
+ let g={engine:data.sample!=null?'lite':options.engine,w:'White',b:'Black',moves:[],start:DEFAULT_POSITION,result:'*',evals:[],...data}
  let c=new Chess(g.start);g.details=[];g.fens=[g.start]
  for(let m of g.moves){g.details.push(c.move(m));g.fens.push(c.fen())}
  g.at=g.at??g.moves.length
@@ -135,9 +137,9 @@ function summary(g){
 function navrow(g){
  return '<div class="navrow">'+btn('first','chevron-first','First position','',!g.at)+btn('prev','chevron-left','Previous move','',!g.at)+btn('auto',timer?'pause':'play',timer?'Pause':'Autoplay','primary',!g.moves.length)+btn('next','chevron-right','Next move','',g.at===g.moves.length)+btn('last','chevron-last','Last position','',g.at===g.moves.length)+'</div>'
 }
-const engineStatus=str=>'<span class="sub"><span class="dot"></span>'+str+'</span>'
+const engineStatus=str=>'<button data-do="engineChoice" class="sub engineChoice" title="Choose review engine"><span class="dot"></span>'+str+icon('chevron-down')+'</button>'
 function reviewPanel(g){
- let progress=g.error?'Engine error':g.evals.length<g.fens.length?'Analyzing '+Math.round(g.evals.length*100/g.fens.length)+'%':'Stockfish 19'
+ let progress=g.error?'Engine error':g.evals.length===0&&g.engine==='full'?'Full · Loading '+(g.percent||0)+'%':g.evals.length<g.fens.length?(g.engine==='full'?'Full':'Lite')+' · Analyzing '+Math.round(g.evals.length*100/g.fens.length)+'%':engines[g.engine]
  let a=g.evals[Math.max(0,g.at-1)]
  let line=hint&&a?'<div class="line"><b>Best line '+score(a)+'</b> &nbsp; '+(sanLine(g.fens[Math.max(0,g.at-1)],a.pv).join(' &nbsp; ')||'Game over')+'</div>':''
  return `<div class="title"><h1>Game Review</h1>${engineStatus(progress)}</div>
@@ -192,9 +194,9 @@ async function loadLive(){
 }
 function playPanel(g){
  let c=g.position,end=g.result!=='*',turn=names[c.turn()]
- let msg=g.at!==g.moves.length?'Reviewing position':end?(c.isCheckmate()?'Checkmate':c.isStalemate()?'Stalemate':c.isDraw()?'Draw':'Resignation'):thinking?'Stockfish is thinking…':(g.ai?'Your turn':turn+' to move')
+ let msg=g.at!==g.moves.length?'Reviewing position':end?(c.isCheckmate()?'Checkmate':c.isStalemate()?'Stalemate':c.isDraw()?'Draw':'Resignation'):g.engineError?'Engine unavailable':thinking?(g.percent!=null?'Loading engine '+g.percent+'%':'Stockfish is thinking…'):(g.ai?'Your turn':turn+' to move')
  let desc=g.at!==g.moves.length?'Return to the last position to resume play.':end?(g.result==='1/2-1/2'?'The game is a draw.':(g.result==='1-0'?'White':'Black')+' wins.'):(c.inCheck()?'Check. ':'')+(g.ai?'You are playing '+names[g.ai==='w'?'b':'w']+'.':'Two players on this device.')
- return '<div class="title"><h1>Play Chess</h1>'+btn('setup','settings','Set up a game')+'</div>'+coach(msg,desc)+
+ return '<div class="title"><h1>Play Chess</h1>'+btn('setup','settings','Set up a game')+'</div>'+coach(msg,g.engineError?'Retry or select another opponent in New game.':desc)+(g.engineError?'<button class="soft" data-do="retryBot">Retry</button>':'')+
  '<div class="padded"><div class="actions"><button class="soft" data-do="setup">'+icon('plus')+'New game</button><button class="primary" data-do="reviewPlay" '+(!g.moves.length?'disabled':'')+'>Review game</button></div></div>'+
  '<div class="tabs"><button class="active" data-do="last">Moves</button>'+btn('undo','undo-2','Take back','push',!g.moves.length)+btn('resign','flag','Resign','',end)+'</div><div class="scroller moves">'+(moves(g)||'<p class="helper padded">Move a piece to begin. Choose New game to change sides, set the difficulty or play a friend.</p>')+'</div>'+navrow(g)
 }
@@ -225,7 +227,7 @@ function go(i,auto=false){
  draw();panel()
 }
 function changeMode(m){
- stop();selected='';mode=m;flipped=mode==='play'&&play.ai==='w'
+ stop();selected='';mode=m;flipped=mode==='play'?play.ai==='w':mode==='review'&&review.side==='b'
  render()
  if(mode==='play')engineMove()
 }
@@ -245,7 +247,7 @@ function playMove(m){
  if(mode==='review'){
   const g=review,detail=g.details[g.at]
   if(detail&&m.from===detail.from&&m.to===detail.to&&detail.promotion===m.promotion){go(g.at+1);return}
-  const alt=prepare({title:'Analysis line',start:g.start,moves:g.moves.slice(0,g.at),w:g.w,b:g.b,evals:g.evals.slice(0,g.at+1)})
+  const alt=prepare({title:'Analysis line',start:g.start,moves:g.moves.slice(0,g.at),w:g.w,b:g.b,side:g.side,engine:g.engine,evals:g.evals.slice(0,g.at+1)})
   append(alt,m);original??=g;openReview(alt,true);return
  }
  if(mode==='play'&&play.at!==play.moves.length){toast('Return to the latest move to continue.');draw();return}
@@ -294,22 +296,28 @@ function drop(e){
  drag=null
 }
 document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop)
-function savePlay(){const {w,b,moves,ai,result,level}=play;save('play',{w,b,moves,ai,result,level})}
-function stopBot(){thinking?.stop();thinking=null}
+function savePlay(){const {w,b,moves,ai,result,level,engine}=play;save('play',{w,b,moves,ai,result,level,engine})}
+let bot=null
+function stopBot(){bot?.stop();thinking=bot=null}
 async function engineMove(){
  if(thinking||play.ai!==play.position.turn()||play.result!=='*')return
- const sf=thinking=new Engine(),g=play
+ const g=play
+ g.engineError=false
+ if(!bot)bot=new Engine(g.engine,p=>{if(thinking===sf&&mode==='play'){g.percent=p;panel(true)}})
+ const sf=thinking=bot
  if(mode==='play')panel()
  try{
   const a=await sf.search(g.position.fen(),g.level===20?15:g.level===0?5:10,g.level)
   await new Promise(r=>setTimeout(r,280))
   if(thinking!==sf||g!==play)return
-  append(g,a.pv[0]);savePlay()
- }catch{if(thinking===sf)toast('Engine unavailable. Start a local game or retry.')}
- finally{if(thinking===sf){stopBot();if(mode==='play'){stop();render()}}}
+  g.percent=null;append(g,a.pv[0]);savePlay()
+ }catch{if(thinking===sf){g.engineError=true;toast('Engine unavailable. Retry or choose another engine.')}}
+ finally{if(thinking===sf){thinking=null;if(g.engineError||g.result!=='*')stopBot();if(mode==='play'){stop();render()}}}
 }
 function openReview(g,variation=false){
  if(!variation)original=null
+ if(g.engine!==options.engine){g.engine=options.engine;g.evals=[];g.error=false;g.percent=0}
+ if(bot&&!thinking)stopBot()
  analysis?.stop();analysis=null;review=g;tab='moves';hint=false
  changeMode('review')
  analyze()
@@ -317,7 +325,9 @@ function openReview(g,variation=false){
 async function analyze(){
  const g=review
  if(g.evals.length>=g.fens.length)return
- const sf=analysis=new Engine()
+ const sf=analysis=new Engine(g.engine,p=>{
+  if(analysis===sf){g.percent=p;if(mode==='review')panel(true)}
+ })
  let last=0
  try{
   for(let i=g.evals.length;i<g.fens.length;i++){
@@ -329,54 +339,79 @@ async function analyze(){
     last=performance.now();panel(true);if(!drag)draw()
    }
   }
- }catch{g.error=true;if(mode==='review')panel(true)}
+ }catch{if(analysis===sf){g.error=true;if(mode==='review')panel(true)}}
  finally{if(sf===analysis){sf.stop();analysis=null}}
 }
 function dialog(title,body){
- stop();modal.innerHTML='<div class="title"><h2>'+title+'</h2>'+btn('close','x','Close')+'</div>'+body
+ stopHistory();stop();modal.innerHTML='<div class="title"><h2>'+title+'</h2>'+btn('close','x','Close')+'</div>'+body
  if(!modal.open)modal.showModal()
 }
 function select(id,items,now){return '<select id="'+id+'">'+Object.entries(items).map(([v,n])=>'<option value="'+v+'" '+(v==now?'selected':'')+'>'+n+'</option>').join('')+'</select>'}
+function engineChoice(){
+ dialog('Review engine','<p>Choose an engine to reanalyze this game and use for future reviews.</p><div class="stack engineList">'+Object.entries(engines).map(([key,name])=>'<button data-do="'+(key==='lite'?'useLite':'useFull')+'">'+icon('cpu')+'<span>'+name+'<small>'+(key==='full'?'Full neural network · 80 MB download':'Lightweight network · 1.8 MB download')+'</small></span>'+(review.engine===key?icon('check'):'')+'</button>').join('')+'</div>')
+}
+function switchEngine(version){
+ options.engine=version;save('settings',options);modal.close()
+ openReview({...review,engine:version,evals:[],percent:0,error:false},!!original)
+}
 function settings(){
  dialog('Settings',`<label class="control">Board theme ${select('theme',Object.fromEntries(Object.keys(themes).map(k=>[k,k])),options.theme)}</label>
  <label class="control">Coordinates <input type="checkbox" id="coords" ${options.coords?'checked':''}></label>
  <label class="control">Move sounds <input type="checkbox" id="sound" ${options.sound?'checked':''}></label>
+ <label class="control">Review engine ${select('engine',engines,options.engine)}</label>
+ <p class="helper">Changing engines restarts analysis. Full Stockfish 19 downloads about 80 MB on first use.</p>
  <label class="control">Review depth ${select('depth',{9:'9 · Quick',12:'12 · Standard',15:'15 · Deep'},options.depth)}</label>
  <p class="helper">Depth applies to new reviews. To update an existing game, choose Reanalyze in Game options.</p>
  <button class="wide soft" data-do="about">${icon('info')}About Rookwise</button><button class="primary wide" data-do="close">Done</button>`)
 }
 function setupDialog(){
- dialog('New game',`<label class="control">Opponent ${select('kind',{engine:'Stockfish 19',local:'Friend on this device'},setup.kind)}</label><div id="botSetup" ${setup.kind==='local'?'hidden':''}>
- <label class="control">Play as ${select('side',{w:'White',b:'Black',random:'Random'},setup.side)}</label>
+ dialog('New game',`<label class="control">Opponent ${select('kind',{...engines,local:'Friend on this device'},setup.kind==='bot'?options.engine:setup.kind)}</label><div id="botSetup" ${setup.kind==='local'?'hidden':''}>
+ <p class="helper">Full Stockfish 19 downloads about 80 MB on first use.</p><label class="control">Play as ${select('side',{w:'White',b:'Black',random:'Random'},setup.side)}</label>
  <label class="control">Strength ${select('level',{0:'Beginner',6:'Intermediate',13:'Advanced',20:'Expert'},setup.level)}</label></div>
  <button class="primary wide" data-do="begin">Start game</button>`)
 }
+function gameDialog(view,body){
+ const tabs=[['import','Chess.com'],['pgn','PGN'],['library','Saved']]
+ dialog('My games','<div class="importTabs">'+tabs.map(([id,title])=>'<button data-do="'+id+'" class="'+(view===id?'chosen':'')+'">'+title+'</button>').join('')+'</div><section id="imports">'+body+'</section>')
+}
 function importDialog(){
- dialog('Import PGN',`<p>Paste a single game or choose a PGN file. Stockfish will analyze it in your browser.</p>
+ gameDialog('import','')
+ historyPanel($('#imports'),read('username',''),name=>save('username',name),importPGN)
+}
+modal.addEventListener('close',stopHistory)
+function pgnDialog(){
+ gameDialog('pgn',`<p>Paste a single game or choose a PGN file. Stockfish will analyze it in your browser.</p>
  <textarea id="pgn" rows="8" placeholder="1. e4 e5 2. Nf3 Nc6 …" aria-label="PGN moves"></textarea><p class="error"></p>
  <input type="file" hidden accept=".pgn,.txt" id="file">
  <div class="actions"><button class="soft wide" data-do="upload">${icon('file-up')}Choose file</button><button class="primary wide" data-do="parse">Review game</button></div>`)
 }
 function remember(data){
- const id=JSON.stringify([data.moves,data.start])
- library=library.filter(g=>JSON.stringify([g.moves,g.start])!==id)
- library.unshift(data);library=library.slice(0,20);save('library',library)
+ const keyOf=g=>g.sourceId||JSON.stringify([g.w,g.b,g.moves,g.start])
+ library=library.filter(g=>keyOf(g)!==keyOf(data))
+ library.unshift(data);library=library.slice(0,100);save('library',library)
 }
-function parse(){
- try{
-  let c=new Chess(),raw=$('#pgn').value.trim()
+function importPGN(raw,meta={}){
+  let c=new Chess()
   c.loadPgn(raw)
   const h=c.getHeaders(),moves=c.history()
   if(!moves.length)throw Error()
   const player=(s,d)=>!s||s==='?'?d:s
   const w=player(h.White,'White'),b=player(h.Black,'Black')
-  const data={w,b,title:w+' vs '+b,moves,start:h.FEN||DEFAULT_POSITION,result:['1-0','0-1','1/2-1/2'].includes(h.Result)?h.Result:c.isCheckmate()?(c.turn()==='w'?'0-1':'1-0'):c.isDraw()?'1/2-1/2':'*',at:1}
+  const data={...meta,w,b,title:w+' vs '+b,moves,start:h.FEN||DEFAULT_POSITION,result:['1-0','0-1','1/2-1/2'].includes(h.Result)?h.Result:c.isCheckmate()?(c.turn()==='w'?'0-1':'1-0'):c.isDraw()?'1/2-1/2':'*',at:meta.side==='b'&&moves.length>1?2:1}
   const game=prepare(data)
   remember(data);modal.close();openReview(game)
- }catch{$('.error').textContent='Could not read this game. Check the PGN and move order, then try again.'}
+}
+function parse(){
+ try{importPGN($('#pgn').value.trim())}catch{$('.error').textContent='Could not read this game. Check the PGN and move order, then try again.'}
 }
 function libraryDialog(){
- dialog('Game library','<div class="stack">'+[...sampleGames,...library].map((g,i)=>'<button data-game="'+i+'">'+icon(g.sample!=null?'book-marked':'history')+'<span class="name">'+esc(g.title)+'<small>'+esc(g.place||'Saved on this device')+' · '+Math.ceil(g.moves.length/2)+' moves</small></span></button>').join('')+'</div><button data-do="import" class="primary wide">'+icon('upload')+'Import PGN</button>')
+ gameDialog('library','<input type="search" id="savedSearch" placeholder="Search saved games and classics" aria-label="Search saved games"><div class="stack savedList">'+[...sampleGames,...library].map((g,i)=>'<button data-game="'+i+'">'+icon(g.sample!=null?'book-marked':'history')+'<span class="name">'+esc(g.title)+'<small>'+esc(g.place||'Saved on this device')+' · '+Math.ceil(g.moves.length/2)+' moves</small></span></button>').join('')+'</div><p class="helper" id="noSaved" hidden>No matching games.</p>')
+ $('#savedSearch').oninput=e=>{
+  const q=e.target.value.toLowerCase()
+  const games=$$('.savedList button')
+  games.forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q))
+  $('#noSaved').hidden=games.some(b=>!b.hidden)
+ }
 }
 function search(q=''){
  q=q.toLowerCase().trim()
@@ -388,8 +423,8 @@ function exportGame(){
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c.pgn()],{type:'application/x-chess-pgn'}));a.download='rookwise.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
 }
 const actions={
- close:()=>modal.close(),settings,setup:setupDialog,import:importDialog,parse,library:libraryDialog,upload:()=>$('#file').click(),
- about:()=>dialog('About Rookwise',`<div class="stack"><p>Stockfish 19 Lite runs locally in one browser thread. The classic games were evaluated at depth 15. Move labels and accuracy are Rookwise estimates. The Opera Game includes authored notes.</p>
+ close:()=>modal.close(),settings,engineChoice,useFull:()=>switchEngine('full'),useLite:()=>switchEngine('lite'),retryBot:engineMove,pgn:pgnDialog,setup:setupDialog,import:importDialog,parse,library:libraryDialog,upload:()=>$('#file').click(),
+ about:()=>dialog('About Rookwise',`<div class="stack"><p>Both Stockfish 19 engines run locally in one browser thread. The classic games were initially evaluated with Lite at depth 15. Chess.com searches request public games directly from its API. Move labels and accuracy are Rookwise estimates. The Opera Game includes authored notes.</p>
  <p>Opening names come from <a href="https://github.com/lichess-org/chess-openings" target="_blank">Lichess chess-openings</a>. Local statistics cover the first 11 moves of 53,104 games from 15 <a href="https://www.pgnmentor.com/files.html" target="_blank">PGN Mentor</a> player collections. Selecting Lichess Masters sends the opening moves to the Lichess explorer.</p>
  <p>Use the left and right keys to step, space to play or pause, and F to flip the board. Imports and games are saved on this device.</p>
  <p><a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.2" target="_blank">Stockfish.js 19.0.2 source</a> · <a href="assets/GPL.txt">GPL v3</a> · <a href="assets/chess-license.txt">chess.js</a> · <a href="assets/lucide-license.txt">Lucide</a> · <a href="assets/inter-license.txt">Inter</a></p></div>`),
@@ -399,19 +434,19 @@ const actions={
  moves:()=>{tab='moves';panel()},keyMoves:()=>{tab='key';panel()},summary:()=>{tab='summary';panel()},hint:()=>{hint=!hint;panel()},
  first:()=>go(0),last:()=>go(game().moves.length),prev:()=>go(game().at-1),next:()=>go(game().at+1),
  auto:()=>{if(timer)stop();else{if(game().at===game().moves.length)go(0);timer=setInterval(()=>go(game().at+1,true),1350)}panel()},
- menu:()=>dialog('Game options','<div class="stack"><button data-do="reanalyze">'+icon('refresh-cw')+'Reanalyze at depth '+options.depth+'</button><button data-do="download">'+icon('download')+'Download PGN</button><button data-do="copy">'+icon('copy')+'Copy position (FEN)</button><button data-do="fromHere">'+icon('book-open')+'Explore this position</button></div>'),
+ menu:()=>dialog('Game options','<div class="stack"><button data-do="import">'+icon('history')+'My games · Import from Chess.com</button><button data-do="reanalyze">'+icon('refresh-cw')+'Reanalyze at depth '+options.depth+'</button><button data-do="download">'+icon('download')+'Download PGN</button><button data-do="copy">'+icon('copy')+'Copy position (FEN)</button><button data-do="fromHere">'+icon('book-open')+'Explore this position</button></div>'),
  copy:async()=>{modal.close();try{await navigator.clipboard.writeText(fen());toast('Position copied')}catch{dialog('Copy position','<textarea readonly>'+esc(fen())+'</textarea>')}},
  download:()=>{exportGame();modal.close()},
  fromHere:()=>{modal.close();explore=prepare({start:review.start,moves:review.moves.slice(0,review.at)});changeMode('explore')},
  original:()=>openReview(original),
- reanalyze:()=>{modal.close();openReview({...review,evals:[],error:false},!!original)},
+ reanalyze:()=>{modal.close();openReview({...review,evals:[],percent:0,error:false},!!original)},
  reset:()=>{explore=prepare();changeMode('explore')},
  search:()=>{if(!book)return toast('Opening book is loading.');dialog('Find an opening','<input id="query" type="search" placeholder="Name, moves or ECO code" aria-label="Find an opening"><div class="searchresults stack"></div>');search();$('#query').focus()},
  begin:()=>{
   setup={kind:$('#kind').value,side:$('#side').value,level:+$('#level').value}
   const side=setup.side==='random'?(Math.random()<.5?'w':'b'):setup.side,ai=setup.kind==='local'?null:side==='w'?'b':'w'
   stopBot()
-  play=prepare(ai?{ai,level:setup.level,[ai]:'Stockfish 19',[side]:'You'}:{})
+  play=prepare(ai?{ai,engine:setup.kind,level:setup.level,[ai]:engines[setup.kind],[side]:'You'}:{})
   savePlay();modal.close();changeMode('play')
  },
  reviewPlay:()=>{
@@ -422,7 +457,7 @@ const actions={
   stopBot();stop()
   const n=play.ai&&play.position.turn()!==play.ai?2:1
   if(play.moves.length<n){toast('No move to take back.');return}
-  play=prepare({moves:play.moves.slice(0,-n),ai:play.ai,w:play.w,b:play.b,level:play.level})
+  play=prepare({moves:play.moves.slice(0,-n),ai:play.ai,engine:play.engine,w:play.w,b:play.b,level:play.level})
   savePlay();render();engineMove()
  },
  resign:()=>dialog('Resign game?','<p>The game will end and you can review your moves.</p><button class="wide primary" data-do="confirmResign">Resign</button>'),
@@ -460,7 +495,12 @@ document.addEventListener('change',async e=>{
  if(t.id==='kind')$('#botSetup').hidden=t.value==='local'
  if(Object.hasOwn(options,t.id)){
   options[t.id]=t.type==='checkbox'?t.checked:t.id==='depth'?+t.value:t.value
-  save('settings',options);setTheme();draw()
+  save('settings',options);setTheme()
+  if(t.id==='engine'){
+   if(mode==='review')openReview({...review,evals:[],error:false},!!original)
+   else {analysis?.stop();analysis=null;review.evals=[];review.engine=options.engine;review.error=false;review.percent=0;analyze()}
+  }
+  draw()
  }
 })
 document.addEventListener('keydown',e=>{
@@ -476,8 +516,8 @@ modal.addEventListener('click',e=>{
 setTheme()
 $$('i[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
 sampleGames=await (await fetch('games.json')).json()
-review=prepare(sampleGames[0]);explore=prepare();play=prepare(read('play',{w:'You',b:'Stockfish 19',ai:'b',level:6}))
-render()
+review=prepare(sampleGames[0]);explore=prepare();play=prepare({engine:'lite',...read('play',{w:'You',b:engines[options.engine],engine:options.engine,ai:'b',level:6})});if(play.ai)play[play.ai]=engines[play.engine]
+if(options.engine==='full')openReview(review);else render()
 try{
  const r=await fetch('book.bin')
  book=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()

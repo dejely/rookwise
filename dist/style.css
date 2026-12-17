@@ -219,3 +219,48 @@ nav{gap:12px}nav button{font-size:.81rem}.tools button{font-size:.8rem}
 .tabs button{white-space:nowrap}
 @media(max-width:950px){.quick{display:flex;margin-left:auto;gap:4px}.quick button{background:#25252f;padding:7px 9px}.result{display:none}.tabs{gap:18px}.player .caps{overflow:hidden}.stage:has(.quick) #bottom .playerdata{max-width:56%}}
 @media(max-width:395px){.tabs{gap:12px}.tabs button{font-size:.82rem}.source{gap:4px}.source select{font-size:.81rem}.source button{font-size:.79rem;padding-inline:7px}.navrow{gap:3px}.coach img{width:42px}.coach strong{font-size:.96rem}}
+[hidden]{display:none!important}
+.engineChoice{padding:6px;gap:6px;white-space:nowrap;margin-right:-6px}
+.engineChoice .ico{width:15px;height:15px}
+.engineList{margin-top:17px}
+.engineList .ico:last-child{margin-left:auto;color:var(--purple)}
+dialog:has(#imports){width:min(570px,95vw);padding:22px 24px;scrollbar-color:#595869 transparent}
+dialog:has(#imports) .title{margin-bottom:14px}
+.importTabs{display:flex;gap:4px;padding:4px;border-radius:11px;background:#15151b;margin-bottom:18px}
+.importTabs button{flex:1;font-size:.9rem;white-space:nowrap;padding:8px}
+.importTabs .chosen{color:#dfcfff;background:#413751}
+#account,.scope,.filterRow,#archiveFallback{display:flex;align-items:center;gap:10px}
+#account button,#archiveFallback button,.scope button{white-space:nowrap;padding:10px 16px;flex:none}
+.historyHelp,#historyStatus{line-height:1.5;font-size:.83rem;margin-top:10px;color:#b1afbf}
+#historyStatus.error{color:#ffaaa9}
+.scope{margin:17px 0 10px}
+.scope select,#archiveFallback label{flex:1;min-width:0}
+.filterRow{margin-top:10px;gap:8px}
+.filterRow select{flex:1;min-width:0;font-size:.86rem}
+#matches,.savedList{max-height:38dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#4b485c transparent}
+.savedList{margin-top:16px;max-height:49dvh}
+#matches:not(:empty){margin-top:10px}
+.historyGame{display:grid;width:100%;align-items:center;grid-template-columns:14px 1fr auto 54px;gap:12px;text-align:left;padding:13px 8px;border-radius:0;border-top:1px solid var(--line);color:#f5f4fc}
+.gameInfo{min-width:0}
+.gameInfo b,.historyGame small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.historyGame small{font-size:.8rem;color:#aeadbb;font-weight:450;margin-top:3px}
+.gameInfo b{letter-spacing:-.15px;font-weight:620}
+.gameInfo b small{display:inline;margin-left:4px}
+.gameDate{font-size:.825rem;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.outcome{padding:4px 0;text-align:center;font-size:.82rem;border-radius:6px;background:#383743;color:#cdcbd7}
+.Win{background:#203c35;color:#7fdfb7}
+.Loss{background:#46292f;color:#ffa9b3}
+#archiveFallback{margin-top:14px;align-items:end}
+#fallbackMonth{margin-top:6px}
+@media(max-width:510px){
+ dialog:has(#imports){padding:14px}
+ #imports input:not([type=checkbox]){padding-inline:10px}
+ .filterRow select{font-size:.8rem;padding-left:6px;padding-right:21px;background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%}
+ .historyGame{gap:7px;padding-inline:1px;grid-template-columns:12px 1fr auto 41px;font-size:.86rem}
+ .historyGame small,.gameDate,.outcome{font-size:.75rem}
+ .gameInfo b small{display:none}
+ #account button{padding-inline:10px;font-size:.86rem}
+ #matches{max-height:34dvh}
+ .engineChoice{font-size:.79rem;gap:4px}
+}
+@media(max-width:370px){.engineChoice .dot{display:none}.title h1{font-size:1.08rem}.filterRow{flex-wrap:wrap}.filterRow select{min-width:95px}}

@@ -1,13 +1,21 @@
 import {Chess} from './assets/chess.mjs'
 export class Engine {
- constructor(){
-  this.worker=new Worker('assets/stockfish-19-lite-single.js')
+ constructor(version='lite',progress=()=>{}){
+  this.version=version
+  this.worker=new Worker(version==='full'?'assets/full-engine.js':'assets/stockfish-19-lite-single.js')
 
   this.ready=new Promise((resolve,reject)=>{
-   this.worker.onerror=()=>reject(Error('Stockfish failed to load'))
+   const timer=setTimeout(()=>reject(Error('Engine startup timed out')),180000)
+   this.end=()=>clearTimeout(timer)
+   this.worker.onerror=()=>{this.end();reject(Error('Stockfish failed to load'))}
    this.worker.onmessage=({data:s})=>{
+    if(typeof s!=='string'){
+     if(s?.failed)this.worker.onerror(Error('Engine unavailable'))
+     else if(Number.isFinite(s?.percent))progress(s.percent)
+     return
+    }
     if(s==='uciok'){this.send('setoption name Hash value 24');this.send('isready')}
-    if(s==='readyok')resolve()
+    if(s==='readyok'){this.end();resolve()}
     let m=s.match(/score (cp|mate) (-?\d+).* pv (.*)/)
     if(m)this.info={cp:(m[1]==='cp'?+m[2]:Math.sign(+m[2])*10000)*this.sign,mate:m[1]==='mate'?+m[2]*this.sign:null,pv:m[3].split(' ').slice(0,9)}
     if(s.startsWith('bestmove')&&this.done)this.done(this.info)
@@ -31,7 +39,7 @@ export class Engine {
    this.send('go depth '+depth)
   })
  }
- stop(){this.worker.terminate()}
+ stop(){this.end();this.worker.terminate()}
 }
 export function sanLine(fen,pv,n=6){
  const c=new Chess(fen),line=[]
