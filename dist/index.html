@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#131317"><title>Rookwise • Game Review</title>
+<link rel="icon" href="assets/rook.svg"><link rel="preload" as="font" type="font/woff2" href="assets/inter.woff2" crossorigin>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="bar">
+<div class="brand"><img src="assets/rook.svg" alt="">Rookwise</div>
+<nav id="nav"></nav>
+<div class="tools"><button data-do="import" class="outlined"><i data-icon="upload"></i>Import PGN</button><button data-do="settings" title="Settings"><i data-icon="settings"></i></button></div>
+</div></header>
+<main>
+<section class="stage"><div id="top" class="player"></div>
+<div class="arena"><div id="gauge"></div><div id="board" role="group" aria-label="Chessboard"></div></div>
+<div id="bottom" class="player"></div></section>
+<section id="panel"></section>
+</main>
+<dialog id="modal"></dialog><div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body></html>
